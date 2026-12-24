@@ -20,7 +20,8 @@ class AccessTest(unittest.TestCase):
         github = {"system": "github", "access": "developers", "approver": "Lead"}
         self.write("people/github.yaml", json.dumps({**github, "members": ["p0@example.com"]}))
         self.people(self.accounts[:4])
-        self.write("github-usernames.yaml", "p0@example.com: zero\np1@example.com: one\n")
+        links = {"p0@example.com": "zero", "p1@example.com": "one"}
+        self.write("systems/github-sign-ins.json", json.dumps(links))
 
     def write(self, name, text):
         (self.root / name).write_text(text)
@@ -43,10 +44,22 @@ class AccessTest(unittest.TestCase):
         self.assertEqual((change.add, change.remove), ({"p4@example.com"}, {"p0@example.com"}))
         self.assertEqual(problems, [])
 
-    def test_github_uses_the_username(self):
-        self.people(self.accounts[:2], "github", "developers")
+    def test_github_plan_shows_emails_and_apply_uses_usernames(self):
+        self.people(self.accounts[1:2], "github", "developers")
         (change,), problems = self.plan()
-        self.assertEqual((change.add, problems), ({"one"}, []))
+        self.assertEqual((change.add, change.remove), ({"p1@example.com"}, {"p0@example.com"}))
+        self.assertEqual(problems, [])
+        access.connect(self.root, "github").change("developers", change.add, change.remove)
+        saved = json.loads((self.root / "systems/github.json").read_text())
+        self.assertEqual(saved, {"developers": ["one"]})
+        self.assertEqual(self.plan(), ([], []))
+
+    def test_removes_a_github_member_who_never_signed_in(self):
+        self.write("systems/github.json", json.dumps({"developers": ["zero", "unknown"]}))
+        (change,), problems = self.plan()
+        self.assertEqual((change.add, change.remove, problems), (set(), {"unknown"}, []))
+        access.connect(self.root, "github").change("developers", change.add, change.remove)
+        self.assertEqual(self.plan(), ([], []))
 
     def test_applied_change_leaves_nothing_to_do(self):
         self.people(self.accounts[1:5])
@@ -62,9 +75,9 @@ class AccessTest(unittest.TestCase):
         self.people(self.accounts[:4] + ["stranger@example.com"])
         self.assertBlocked("no company account")
 
-    def test_blocks_missing_username(self):
+    def test_blocks_someone_who_never_signed_in_to_github(self):
         self.people(["p0@example.com", "p5@example.com"], "github", "developers")
-        self.assertBlocked("github-usernames.yaml")
+        self.assertBlocked("has not signed in to GitHub")
 
     def test_blocks_duplicates(self):
         self.people(self.accounts[:4] + self.accounts[:1])

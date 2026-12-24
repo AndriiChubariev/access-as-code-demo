@@ -13,6 +13,7 @@ import yaml
 
 ROOT = Path(__file__).parent
 PROTECTED = {"admins"}  # nobody gets these through a pull request
+RECORDS = {"company-accounts", "github-sign-ins"}  # facts about people, not access
 
 
 class FakeSystem:
@@ -40,6 +41,33 @@ class FakeSystem:
         self.path.write_text(json.dumps(data, indent=2) + "\n")
 
 
+class FakeGitHub(FakeSystem):
+    """GitHub knows people by username, while the lists know only emails.
+
+    When someone signs in to GitHub with their company account, GitHub remembers
+    which username belongs to that email. A real provider would read that link.
+    """
+
+    def __init__(self, root, name):
+        super().__init__(root, name)
+        self.usernames = json.loads((root / "systems/github-sign-ins.json").read_text())
+
+    def members(self, access):
+        emails = {username: email for email, username in self.usernames.items()}
+        return {emails.get(m, m) for m in super().members(access)}
+
+    def change(self, access, add, remove):
+        super().change(
+            access,
+            {self.usernames[p] for p in add},
+            {self.usernames.get(p, p) for p in remove},
+        )
+
+
+def connect(root, name):
+    return FakeGitHub(root, name) if name == "github" else FakeSystem(root, name)
+
+
 @dataclass
 class Change:
     file: str
@@ -57,7 +85,6 @@ def too_many_removed(removed, current):
 def make_plan(root=ROOT):
     """Return the changes to make and the problems that block them."""
     accounts = set(json.loads((root / "systems/company-accounts.json").read_text()))
-    usernames = yaml.safe_load((root / "github-usernames.yaml").read_text()) or {}
     changes, problems, seen = [], [], set()
 
     for path in sorted((root / "people").glob("*.yaml")):
@@ -68,7 +95,7 @@ def make_plan(root=ROOT):
             continue
 
         name, access, emails = entry["system"], entry["access"], entry["members"] or []
-        system = FakeSystem(root, name)
+        system = connect(root, name)
         if not system.exists():
             problems.append(f"`{path.name}` names an unknown system: {name}")
             continue
@@ -87,9 +114,8 @@ def make_plan(root=ROOT):
 
         wanted = set(emails)
         if name == "github":
-            for email in sorted(wanted - usernames.keys()):
-                problems.append(f"{email} has no entry in `github-usernames.yaml`")
-            wanted = {usernames[e] for e in wanted if e in usernames}
+            for email in sorted(wanted - system.usernames.keys()):
+                problems.append(f"{email} has not signed in to GitHub with their company account")
 
         current = system.members(access)
         add, remove = wanted - current, current - wanted
@@ -102,7 +128,7 @@ def make_plan(root=ROOT):
             changes.append(Change(path.name, name, access, entry["approver"], add, remove))
 
     for path in sorted((root / "systems").glob("*.json")):
-        if path.name == "company-accounts.json":
+        if path.stem in RECORDS:
             continue
         for access in json.loads(path.read_text()):
             if access not in PROTECTED and (path.stem, access) not in seen:
@@ -139,7 +165,7 @@ def main():
         sys.exit(1)
     if sys.argv[1] == "apply":
         for c in changes:
-            FakeSystem(ROOT, c.system).change(c.access, c.add, c.remove)
+            connect(ROOT, c.system).change(c.access, c.add, c.remove)
         print("\nApplied.")
 
 

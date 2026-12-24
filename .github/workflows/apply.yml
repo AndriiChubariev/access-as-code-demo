@@ -3,7 +3,7 @@ name: apply
 on:
   push:
     branches: [main]
-    paths: ["people/**", "github-usernames.yaml"]
+    paths: ["people/**"]
 
 permissions:
   contents: write
