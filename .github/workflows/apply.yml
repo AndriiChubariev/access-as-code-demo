@@ -1,0 +1,33 @@
+name: apply
+
+on:
+  push:
+    branches: [main]
+    paths: ["people/**", "github-usernames.yaml"]
+
+permissions:
+  contents: write
+
+concurrency: apply
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+      - run: pip install -r requirements.txt
+
+      - name: Apply
+        run: |
+          set -o pipefail
+          python access.py apply | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the new state of the fake systems
+        run: |
+          git diff --quiet -- systems/ && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Apply access changes" -- systems/
+          git push
