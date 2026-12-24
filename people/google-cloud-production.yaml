@@ -1,0 +1,7 @@
+# Who can work with production in Google Cloud
+system: google-cloud
+access: production
+approver: Platform team
+members:
+  - anna@example.com
+  - ben@example.com

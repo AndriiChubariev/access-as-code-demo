@@ -1,0 +1,10 @@
+# Who can work with our code on GitHub
+system: github
+access: developers
+approver: Engineering lead
+members:
+  - anna@example.com
+  - ben@example.com
+  - chloe@example.com
+  - david@example.com
+  - emma@example.com

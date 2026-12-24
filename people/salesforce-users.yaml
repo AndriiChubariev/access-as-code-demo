@@ -1,0 +1,10 @@
+# Who can use Salesforce
+system: salesforce
+access: users
+approver: Sales lead
+members:
+  - farid@example.com
+  - grace@example.com
+  - hugo@example.com
+  - ines@example.com
+  - jonas@example.com
