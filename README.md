@@ -11,7 +11,7 @@ Nothing connects to a real GitHub team, Google Cloud project or Salesforce accou
 ## The example company
 
 Ten people work here.
-Five use GitHub, five use Salesforce, and two of the GitHub users can also work with production in Google Cloud.
+Five use GitHub, five use Salesforce, and a few of the GitHub users can also work with production in Google Cloud.
 
 | Folder or file | What it is |
 | --- | --- |
